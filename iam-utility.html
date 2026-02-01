@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>myChef | IAM Utility Suite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        [x-cloak] { display: none !important; }
+        body {
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+        }
+
+        /* Cooler light mode palette */
+        body:not(.dark) {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        body:not(.dark) .bg-gray-50 {
+            background-color: #f1f5f9;
+        }
+        body:not(.dark) .bg-white {
+            background-color: #f8fafc;
+        }
+
+        /* Tooltip styles */
+        .tooltip {
+            position: relative;
+            display: inline-block;
+            cursor: help;
+        }
+        .tooltip .tooltip-text {
+            visibility: hidden;
+            width: 250px;
+            background-color: #1f2937;
+            color: #fff;
+            text-align: left;
+            border-radius: 6px;
+            padding: 8px 10px;
+            position: absolute;
+            z-index: 1000;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -125px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 11px;
+            line-height: 1.4;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .tooltip .tooltip-text::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #1f2937 transparent transparent transparent;
+        }
+        .tooltip:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .dark .tooltip .tooltip-text {
+            background-color: #374151;
+        }
+        .dark .tooltip .tooltip-text::after {
+            border-color: #374151 transparent transparent transparent;
+        }
+    </style>
+</head>
+<body x-data="app()" x-init="init()" :class="darkMode ? 'dark bg-gray-900 text-gray-100' : 'bg-gray-50 text-gray-900'">
+
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <aside class="flex flex-col bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transition-all duration-300"
+               :class="sidebarCollapsed ? 'w-14' : 'w-56'">
+
+            <!-- Logo -->
+            <div class="h-12 flex items-center px-3 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+                <div class="w-7 h-7 bg-blue-600 rounded-md flex items-center justify-center">
+                    <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                </div>
+                <span x-show="!sidebarCollapsed" class="ml-2.5 font-bold text-sm text-gray-900 dark:text-white">myChef</span>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="flex-1 p-2 space-y-0.5 overflow-y-auto">
+                <template x-for="tool in tools" :key="tool.id">
+                    <button
+                        @click="activeTool = tool.id"
+                        class="w-full flex items-center px-2.5 py-2 rounded-md transition-colors text-xs font-medium"
+                        :class="activeTool === tool.id
+                            ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
+                            : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
+                        :title="tool.name">
+                        <span x-html="tool.icon" class="w-4 h-4 flex-shrink-0"></span>
+                        <span x-show="!sidebarCollapsed" class="ml-2.5 truncate" x-text="tool.name"></span>
+                    </button>
+                </template>
+            </nav>
+
+            <!-- Footer Controls -->
+            <div class="p-2 border-t border-gray-200 dark:border-gray-700 space-y-1.5 flex-shrink-0">
+                <button @click="sidebarCollapsed = !sidebarCollapsed"
+                        class="w-full px-2.5 py-2 rounded-md bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors flex items-center justify-center text-xs">
+                    <svg class="w-4 h-4 transition-transform" :class="sidebarCollapsed ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+                    </svg>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col overflow-hidden">
+            <!-- Header -->
+            <header class="h-12 bg-transparent flex items-center justify-center px-4 flex-shrink-0 relative">
+                <span class="font-semibold text-sm text-gray-900 dark:text-white" x-text="tools.find(t => t.id === activeTool)?.name"></span>
+                <button @click="toggleDarkMode()"
+                        class="absolute right-4 px-2.5 py-1.5 rounded-md bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors flex items-center text-xs font-medium">
+                    <svg x-show="!darkMode" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                    <svg x-show="darkMode" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <span class="ml-2" x-text="darkMode ? 'Light' : 'Dark'"></span>
+                </button>
+            </header>
+
+            <!-- Content -->
+            <div class="flex-1 p-4 overflow-y-auto bg-gray-50 dark:bg-gray-900">
+                <div class="max-w-7xl mx-auto">
+
+                    <!-- Base64 Tools -->
+                    <div x-show="activeTool === 'base64'" x-cloak>
+                        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Encode or decode Base64 and automatically detect and format SAML requests/responses if they are Base64 encoded.</p>
+
+                            <div class="mb-4">
+                                <div class="flex items-center gap-1 mb-1.5">
+                                    <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Input</label>
+                                    <div class="tooltip">
+                                        <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span class="tooltip-text">Paste Base64 encoded data to decode, or plain text to encode. Automatically detects and formats SAML requests/responses.</span>
+                                    </div>
+                                </div>
+                                <textarea x-model="base64.input" placeholder="Paste your content here..."
+                                          class="w-full h-32 px-2.5 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500"></textarea>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+                                <button @click="processBase64('decode')" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Decode
+                                </button>
+                                <button @click="processBase64('encode')" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Encode
+                                </button>
+                                <button @click="clearBase64()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Clear
+                                </button>
+                            </div>
+
+                            <div x-show="base64.error" class="mb-4 p-3 rounded-md border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-xs text-red-700 dark:text-red-300" x-text="base64.error"></div>
+
+                            <!-- JWT Detection (shown first if JWT detected) -->
+                            <div x-show="base64.jwtData" class="mb-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">JWT Detected</label>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-600 text-white">JWT</span>
+                                </div>
+
+                                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
+                                    <div>
+                                        <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase mb-1.5">Header</label>
+                                        <pre class="bg-gray-900 dark:bg-gray-950 text-gray-100 p-3 rounded-md text-[11px] overflow-auto max-h-48" x-text="base64.jwtData?.header"></pre>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase mb-1.5">Payload</label>
+                                        <pre class="bg-gray-900 dark:bg-gray-950 text-gray-100 p-3 rounded-md text-[11px] overflow-auto max-h-48" x-text="base64.jwtData?.payload"></pre>
+                                    </div>
+                                </div>
+
+                                <div x-show="base64.jwtData?.decoded" class="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-md border border-blue-200 dark:border-blue-800">
+                                    <h3 class="font-semibold mb-2 text-gray-900 dark:text-white text-xs">Time Information</h3>
+                                    <div class="space-y-1.5 text-xs">
+                                        <div x-show="base64.jwtData?.decoded?.iat" class="flex justify-between">
+                                            <span class="text-gray-600 dark:text-gray-400">Issued At:</span>
+                                            <span class="font-mono text-gray-900 dark:text-white" x-text="base64.jwtData?.decoded?.iat"></span>
+                                        </div>
+                                        <div x-show="base64.jwtData?.decoded?.exp" class="flex justify-between">
+                                            <span class="text-gray-600 dark:text-gray-400">Expires At:</span>
+                                            <span class="font-mono" :class="base64.jwtData?.decoded?.validity === 'Valid' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'" x-text="base64.jwtData?.decoded?.exp"></span>
+                                        </div>
+                                        <div x-show="base64.jwtData?.decoded?.nbf" class="flex justify-between">
+                                            <span class="text-gray-600 dark:text-gray-400">Not Before:</span>
+                                            <span class="font-mono text-gray-900 dark:text-white" x-text="base64.jwtData?.decoded?.nbf"></span>
+                                        </div>
+                                        <div x-show="base64.jwtData?.decoded?.validity" class="flex justify-between pt-1.5 border-t border-blue-200 dark:border-blue-800">
+                                            <span class="text-gray-600 dark:text-gray-400">Status:</span>
+                                            <span class="font-semibold" :class="base64.jwtData?.decoded?.validity === 'Valid' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'" x-text="base64.jwtData?.decoded?.validity"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SAML Highlights (shown first) -->
+                            <div x-show="base64.samlData" class="mb-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">SAML Information</label>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-purple-600 text-white">SAML</span>
+                                </div>
+
+                                <div class="bg-blue-50 dark:bg-blue-900/20 rounded-md border border-blue-200 dark:border-blue-800 p-3 space-y-2">
+                                    <div x-show="base64.samlData?.type">
+                                        <span class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Type:</span>
+                                        <p class="text-xs font-mono text-gray-900 dark:text-white mt-0.5" x-text="base64.samlData?.type"></p>
+                                    </div>
+                                    <div x-show="base64.samlData?.signed !== undefined">
+                                        <span class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Signature:</span>
+                                        <p class="text-xs font-mono mt-0.5" :class="base64.samlData?.signed ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-400'" x-text="base64.samlData?.signed ? base64.samlData?.signatureType : 'Unsigned'"></p>
+                                    </div>
+                                    <div x-show="base64.samlData?.issueInstant">
+                                        <span class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Issue Instant:</span>
+                                        <p class="text-xs font-mono text-gray-900 dark:text-white mt-0.5" x-text="base64.samlData?.issueInstant"></p>
+                                    </div>
+                                    <div x-show="base64.samlData?.issuer">
+                                        <span class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Issuer:</span>
+                                        <p class="text-xs font-mono text-gray-900 dark:text-white mt-0.5 break-all" x-text="base64.samlData?.issuer"></p>
+                                    </div>
+                                    <div x-show="base64.samlData?.destination">
+                                        <span class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Destination:</span>
+                                        <p class="text-xs font-mono text-gray-900 dark:text-white mt-0.5 break-all" x-text="base64.samlData?.destination"></p>
+                                    </div>
+                                    <div x-show="base64.samlData?.audience">
+                                        <span class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Audience:</span>
+                                        <p class="text-xs font-mono text-gray-900 dark:text-white mt-0.5 break-all" x-text="base64.samlData?.audience"></p>
+                                    </div>
+                                    <div x-show="base64.samlData?.attributes?.length > 0">
+                                        <span class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Attributes:</span>
+                                        <div class="mt-2 space-y-2">
+                                            <template x-for="attr in base64.samlData?.attributes" :key="attr.name">
+                                                <div class="p-2 bg-white dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 text-xs">
+                                                    <div class="font-semibold text-gray-700 dark:text-gray-300" x-text="attr.name"></div>
+                                                    <div class="font-mono text-gray-900 dark:text-white mt-1 break-all" x-text="attr.value"></div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <!-- IdP Certificate Verification -->
+                                    <div class="pt-3 mt-2 border-t border-blue-200 dark:border-blue-800">
+                                        <div class="flex items-center justify-between mb-1.5">
+                                            <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">IdP Certificate (PEM)</label>
+                                            <span class="text-[10px] text-gray-500" x-text="base64.samlData?.certificates?.length ? base64.samlData.certificates.length + ' cert(s) in SAML' : 'No certs in SAML'"></span>
+                                        </div>
+                                        <textarea x-model="samlCert.input" @input.debounce.500ms="verifySamlCertMatch(base64.samlData)"
+                                                  placeholder="-----BEGIN CERTIFICATE-----&#10;MIIDXTCCAkWgAwIBAgIJ...&#10;-----END CERTIFICATE-----"
+                                                  class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100 h-20"></textarea>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                                            <button @click="verifySamlCertMatch(base64.samlData)" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-semibold py-2 rounded-md transition-colors">Verify Cert</button>
+                                            <button @click="clearSamlCert()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white text-[10px] font-semibold py-2 rounded-md transition-colors">Clear Cert</button>
+                                        </div>
+                                        <div x-show="samlCert.matchStatus || samlCert.error" class="mt-2 text-[11px]">
+                                            <div x-show="samlCert.error" class="text-red-600" x-text="samlCert.error"></div>
+                                            <div x-show="samlCert.matchStatus" class="flex items-center gap-2">
+                                                <span class="text-gray-600 dark:text-gray-400">Status:</span>
+                                                <span class="font-semibold" :class="samlCert.matchStatus === 'Match' ? 'text-green-600 dark:text-green-400' : (samlCert.matchStatus === 'No Match' ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300')" x-text="samlCert.matchStatus"></span>
+                                            </div>
+                                            <div x-show="samlCert.matchDetails" class="mt-1 text-gray-700 dark:text-gray-300 break-all" x-text="samlCert.matchDetails"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Raw Output -->
+                            <div x-show="base64.output">
+                                <div class="flex justify-between items-center mb-1.5">
+                                    <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase" x-text="base64.samlData ? 'Raw XML' : (base64.lastAction === 'encode' ? 'Encoded Output' : 'Decoded Output')"></label>
+                                    <button @click="copy(base64.output)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                </div>
+                                <pre class="bg-gray-900 dark:bg-gray-950 text-gray-100 p-3 rounded-md text-[11px] overflow-auto max-h-96 whitespace-pre-wrap break-all" x-text="base64.output"></pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SAML Inspector -->
+                    <div x-show="activeTool === 'saml'" x-cloak>
+                        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Inspect SAML requests or responses from raw XML or Base64-encoded payloads.</p>
+
+                            <div class="mb-4">
+                                <div class="flex items-center gap-1 mb-1.5">
+                                    <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">SAML Message (XML or Base64)</label>
+                                    <div class="tooltip">
+                                        <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span class="tooltip-text">Paste SAML XML directly or a Base64-encoded SAML message. It will detect and decode automatically.</span>
+                                    </div>
+                                </div>
+                                <textarea x-model="saml.input" placeholder="Paste SAML XML or Base64 here..."
+                                          class="w-full h-40 px-2.5 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500"></textarea>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+                                <button @click="inspectSAML()" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Inspect SAML
+                                </button>
+                                <button @click="clearSAML()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Clear
+                                </button>
+                            </div>
+
+                            <!-- IdP Certificate Verification -->
+                            <div class="mb-4 bg-gray-50 dark:bg-gray-900 p-3 rounded-md border border-gray-300 dark:border-gray-600">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">IdP Certificate (PEM)</label>
+                                    <span class="text-[10px] text-gray-500" x-text="saml.parsed?.certificates?.length ? saml.parsed.certificates.length + ' cert(s) in SAML' : 'No certs in SAML'"></span>
+                                </div>
+                                <textarea x-model="samlCert.input" @input.debounce.500ms="verifySamlCertMatch(saml.parsed)"
+                                          placeholder="-----BEGIN CERTIFICATE-----&#10;MIIDXTCCAkWgAwIBAgIJ...&#10;-----END CERTIFICATE-----"
+                                          class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100 h-20"></textarea>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                                    <button @click="verifySamlCertMatch(saml.parsed)" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-semibold py-2 rounded-md transition-colors">Verify Cert</button>
+                                    <button @click="clearSamlCert()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white text-[10px] font-semibold py-2 rounded-md transition-colors">Clear Cert</button>
+                                </div>
+                                <div x-show="samlCert.matchStatus || samlCert.error" class="mt-2 text-[11px]">
+                                    <div x-show="samlCert.error" class="text-red-600" x-text="samlCert.error"></div>
+                                    <div x-show="samlCert.matchStatus" class="flex items-center gap-2">
+                                        <span class="text-gray-600 dark:text-gray-400">Status:</span>
+                                        <span class="font-semibold" :class="samlCert.matchStatus === 'Match' ? 'text-green-600 dark:text-green-400' : (samlCert.matchStatus === 'No Match' ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300')" x-text="samlCert.matchStatus"></span>
+                                    </div>
+                                    <div x-show="samlCert.matchDetails" class="mt-1 text-gray-700 dark:text-gray-300 break-all" x-text="samlCert.matchDetails"></div>
+                                </div>
+                            </div>
+
+                            <div x-show="saml.error" class="mb-4 p-3 rounded-md border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-xs text-red-700 dark:text-red-300" x-text="saml.error"></div>
+
+                            <div x-show="saml.parsed" class="space-y-3">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Type</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="saml.parsed?.type"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Status</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="saml.parsed?.status || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Issuer</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="saml.parsed?.issuer || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Destination</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="saml.parsed?.destination || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Audience</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="saml.parsed?.audience || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 rounded-md border" :class="saml.parsed?.isIssueInstantExpired ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' : 'bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700'">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Issue Instant <span x-show="saml.parsed?.isIssueInstantExpired" class="text-red-600 dark:text-red-400 ml-1">(Expired)</span></h3>
+                                        <p class="text-xs font-mono" :class="saml.parsed?.isIssueInstantExpired ? 'text-red-700 dark:text-red-300' : 'text-gray-700 dark:text-gray-300'" x-text="saml.parsed?.issueInstant || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Message ID</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="saml.parsed?.messageId || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">In Response To</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="saml.parsed?.inResponseTo || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">NameID</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="saml.parsed?.nameId || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Session Index</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="saml.parsed?.sessionIndex || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Not Before</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="saml.parsed?.notBefore || 'N/A'"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Not On Or After</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="saml.parsed?.notOnOrAfter || 'N/A'"></p>
+                                    </div>
+                                </div>
+
+                                <div x-show="saml.parsed?.signed !== undefined" class="p-3 rounded-md border" :class="saml.parsed?.signed ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' : 'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800'">
+                                    <div class="flex justify-between">
+                                        <span class="text-xs font-semibold text-gray-600 dark:text-gray-400">Signature</span>
+                                        <span class="text-xs font-mono" :class="saml.parsed?.signed ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-400'" x-text="saml.parsed?.signed ? saml.parsed?.signatureType : 'Unsigned'"></span>
+                                    </div>
+                                </div>
+
+                                <div x-show="saml.parsed?.issueInstant" class="p-3 rounded-md border" :class="saml.isIssueInstantExpired ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' : 'bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700'">
+                                    <div class="flex justify-between">
+                                        <span class="text-xs font-semibold text-gray-600 dark:text-gray-400">Issue Instant Status</span>
+                                        <span class="text-xs font-mono" :class="saml.isIssueInstantExpired ? 'text-red-600 dark:text-red-400 font-bold' : 'text-green-600 dark:text-green-400'" x-text="saml.isIssueInstantExpired ? 'EXPIRED/OLD' : 'OK'"></span>
+                                    </div>
+                                </div>
+
+                                <div x-show="saml.parsed?.attributes?.length > 0" class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                    <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Attributes</h3>
+                                    <div class="space-y-2">
+                                        <template x-for="attr in saml.parsed?.attributes" :key="attr.name">
+                                            <div class="p-2 bg-white dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 text-xs">
+                                                <div class="font-semibold text-gray-700 dark:text-gray-300" x-text="attr.name"></div>
+                                                <div class="font-mono text-gray-900 dark:text-white mt-1 break-all" x-text="attr.value"></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div x-show="saml.formatted" class="mt-4">
+                                <div class="flex justify-between items-center mb-1.5">
+                                    <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Formatted XML</label>
+                                    <button @click="copy(saml.formatted)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                </div>
+                                <pre class="bg-gray-900 dark:bg-gray-950 text-gray-100 p-3 rounded-md text-[11px] overflow-auto max-h-96 whitespace-pre-wrap break-all" x-text="saml.formatted"></pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Certificate Analyzer -->
+                    <div x-show="activeTool === 'cert'" x-cloak>
+                        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Parse X.509 certificates to view issuer, subject, validity, algorithms, and fingerprints.</p>
+
+                            <div class="mb-4">
+                                <div class="flex items-center gap-1 mb-1.5">
+                                    <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">PEM Certificate</label>
+                                    <div class="tooltip">
+                                        <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span class="tooltip-text">Paste an X.509 certificate in PEM format to analyze its contents including subject, issuer, validity, algorithms, and fingerprints.</span>
+                                    </div>
+                                </div>
+                                <textarea x-model="cert.input"
+                                          placeholder="-----BEGIN CERTIFICATE-----&#10;MIIDXTCCAkWgAwIBAgIJAKL...&#10;-----END CERTIFICATE-----"
+                                          class="w-full h-40 px-2.5 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100"></textarea>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+                                <button @click="analyzeCertificate()" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Analyze Certificate
+                                </button>
+                                <button @click="clearCert()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Clear
+                                </button>
+                            </div>
+
+                            <div x-show="cert.parsed" class="space-y-3">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Version</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="cert.parsed?.version"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Serial Number</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="cert.parsed?.serialNumber"></p>
+                                    </div>
+                                </div>
+
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                    <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Subject</h3>
+                                    <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="cert.parsed?.subject"></p>
+                                </div>
+
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                    <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Issuer</h3>
+                                    <p class="text-xs font-mono text-gray-700 dark:text-gray-300 break-all" x-text="cert.parsed?.issuer"></p>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Valid From</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="cert.parsed?.validFrom"></p>
+                                    </div>
+                                    <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                        <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Valid To</h3>
+                                        <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="cert.parsed?.validTo"></p>
+                                    </div>
+                                </div>
+
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                    <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Public Key Algorithm</h3>
+                                    <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="cert.parsed?.publicKeyAlgorithm"></p>
+                                </div>
+
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                    <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Signature Algorithm</h3>
+                                    <p class="text-xs font-mono text-gray-700 dark:text-gray-300" x-text="cert.parsed?.signatureAlgorithm"></p>
+                                </div>
+
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-700">
+                                    <h3 class="font-semibold mb-1.5 text-gray-900 dark:text-white text-xs">Fingerprints</h3>
+                                    <div class="space-y-1.5 text-xs">
+                                        <div>
+                                            <span class="text-gray-600 dark:text-gray-400">SHA-256:</span>
+                                            <p class="font-mono break-all text-gray-700 dark:text-gray-300 mt-0.5" x-text="cert.parsed?.sha256"></p>
+                                        </div>
+                                        <div>
+                                            <span class="text-gray-600 dark:text-gray-400">SHA-1:</span>
+                                            <p class="font-mono break-all text-gray-700 dark:text-gray-300 mt-0.5" x-text="cert.parsed?.sha1"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- DPoP Generator -->
+                    <div x-show="activeTool === 'dpop'" x-cloak>
+                        <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Create DPoP proofs for auth server and resource server requests with proper claims.</p>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+                            <template x-for="step in [1, 2]" :key="step">
+                                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-5">
+                                    <div class="-m-5 mb-5 px-4 py-3 rounded-t-lg border-b"
+                                         :class="step === 1 ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800' : 'bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-800'">
+                                        <div class="flex justify-between items-center">
+                                            <div class="text-sm font-bold text-gray-900 dark:text-white" x-text="'Step ' + step"></div>
+                                            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full text-white"
+                                                  :class="step === 1 ? 'bg-blue-600' : 'bg-purple-600'"
+                                                  x-text="step === 1 ? 'Auth Server' : 'Resource API'"></span>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-4">
+                                        <div>
+                                            <div class="flex items-center gap-1.5 mb-2">
+                                                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">HTTP Method</label>
+                                                <div class="tooltip">
+                                                    <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                    <span class="tooltip-text">HTTP method used for the request (htm claim). Must match the actual HTTP request method.</span>
+                                                </div>
+                                            </div>
+                                            <select x-model="dpop[step].htm" class="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 text-xs">
+                                                <option>POST</option>
+                                                <option>GET</option>
+                                                <option>PUT</option>
+                                                <option>DELETE</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <div class="flex items-center gap-1.5 mb-2">
+                                                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">IAT Drift</label>
+                                                <div class="tooltip">
+                                                    <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                    <span class="tooltip-text">Adjust the issued-at timestamp. Use -10s for testing old tokens, Now for current time, or +10s for future tokens.</span>
+                                                </div>
+                                            </div>
+                                            <div class="flex gap-2">
+                                                <button @click="dpop[step].drift = -10"
+                                                        :class="dpop[step].drift === -10 ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                                    class="flex-1 py-2 rounded-md font-semibold text-[11px] hover:opacity-90 transition-opacity">-10s</button>
+                                                <button @click="dpop[step].drift = 0"
+                                                        :class="dpop[step].drift === 0 ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                                    class="flex-1 py-2 rounded-md font-semibold text-[11px] hover:opacity-90 transition-opacity">Now</button>
+                                                <button @click="dpop[step].drift = 10"
+                                                        :class="dpop[step].drift === 10 ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                                    class="flex-1 py-2 rounded-md font-semibold text-[11px] hover:opacity-90 transition-opacity">+10s</button>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <div class="flex items-center gap-1.5 mb-2">
+                                                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">HTU (Endpoint URL) *</label>
+                                                <div class="tooltip">
+                                                    <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                    <span class="tooltip-text">HTTP URL of the target endpoint (htu claim). Required. Must match the actual request URL including scheme and authority.</span>
+                                                </div>
+                                            </div>
+                                              <input type="text" x-model="dpop[step].htu" placeholder="https://auth.example.com/token" required
+                                                  class="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100">
+                                        </div>
+
+                                        <div x-show="step === 2">
+                                            <div class="flex items-center gap-1.5 mb-2">
+                                                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Access Token (ath) *</label>
+                                                <div class="tooltip">
+                                                    <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                    <span class="tooltip-text">Access token from Step 1 for resource server requests. The SHA-256 hash of this token will be included as the 'ath' claim.</span>
+                                                </div>
+                                            </div>
+                                              <input type="text" x-model="dpop[step].ath" placeholder="Paste access token from Step 1..." required
+                                                  class="w-full px-3 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100">
+                                        </div>
+
+                                        <button @click="signDPoP(step)" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2.5 rounded-md transition-colors text-xs mb-2">
+                                            Generate DPoP
+                                        </button>
+                                        <button @click="clearDPoP()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                            Clear
+                                        </button>
+
+                                        <div x-show="dpop[step].result">
+                                            <div class="flex justify-between items-center mb-2">
+                                                <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">DPoP JWT</label>
+                                                <button @click="copy(dpop[step].result)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                            </div>
+                                            <textarea readonly x-model="dpop[step].result"
+                                                      class="w-full h-32 px-3 py-2.5 bg-gray-900 dark:bg-gray-950 text-gray-100 border border-gray-600 rounded-md font-mono text-[11px]"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-3">
+                            <div class="flex justify-between text-xs items-center">
+                                <div class="flex items-center gap-1">
+                                    <span class="text-gray-600 dark:text-gray-400">JKT Thumbprint:</span>
+                                    <div class="tooltip">
+                                        <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span class="tooltip-text">SHA-256 thumbprint of the public key used to sign DPoP tokens. This identifies your key pair.</span>
+                                    </div>
+                                </div>
+                                <span class="font-mono text-blue-600 dark:text-blue-400 text-[11px] break-all max-w-md text-right" x-text="jkt || 'Generating...'"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PKCE Generator -->
+                        <div x-show="activeTool === 'pkce'" x-cloak>
+                            <div class="max-w-2xl mx-auto bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Generate PKCE verifier and S256 challenge for secure OAuth authorization flows.</p>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+                                <button @click="generatePKCE()" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Generate PKCE Pair
+                                </button>
+                                <button @click="clearPKCE()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Clear
+                                </button>
+                            </div>
+
+                            <div x-show="pkce.verifier" class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between items-center mb-1.5">
+                                        <div class="flex items-center gap-1">
+                                            <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Code Verifier</label>
+                                            <div class="tooltip">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span class="tooltip-text">Random cryptographic string used to generate the code_challenge. Keep this secure and send it during token exchange.</span>
+                                            </div>
+                                        </div>
+                                        <button @click="copy(pkce.verifier)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                    </div>
+                                    <pre class="bg-gray-900 dark:bg-gray-950 text-green-400 p-3 rounded-md text-[11px] overflow-auto whitespace-pre-wrap break-all" x-text="pkce.verifier"></pre>
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between items-center mb-1.5">
+                                        <div class="flex items-center gap-1">
+                                            <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Code Challenge (S256)</label>
+                                            <div class="tooltip">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span class="tooltip-text">SHA-256 hash of the code_verifier. Include this in your authorization request with code_challenge_method=S256.</span>
+                                            </div>
+                                        </div>
+                                        <button @click="copy(pkce.challenge)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                    </div>
+                                    <pre class="bg-gray-900 dark:bg-gray-950 text-blue-400 p-3 rounded-md text-[11px] overflow-auto whitespace-pre-wrap break-all" x-text="pkce.challenge"></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Auth Code URL Builder -->
+                    <div x-show="activeTool === 'authcode'" x-cloak>
+                        <div class="max-w-2xl mx-auto bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Build authorization URLs with optional PKCE and state parameters.</p>
+
+                            <div class="space-y-3 mb-4">
+                                <div>
+                                    <div class="flex items-center gap-1 mb-1.5">
+                                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Authorization Endpoint</label>
+                                        <div class="tooltip">
+                                            <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span class="tooltip-text">The authorization endpoint URL from your IdP's configuration (e.g., https://auth.example.com/oauth/authorize).</span>
+                                        </div>
+                                    </div>
+                                    <input type="text" x-model="authcode.authUrl" placeholder="https://auth.example.com/oauth/authorize"
+                                           class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100">
+                                </div>
+
+                                <div>
+                                    <div class="flex items-center gap-1 mb-1.5">
+                                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Client ID</label>
+                                        <div class="tooltip">
+                                            <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span class="tooltip-text">Your application's client identifier registered with the authorization server.</span>
+                                        </div>
+                                    </div>
+                                    <input type="text" x-model="authcode.clientId" placeholder="your-client-id"
+                                           class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100">
+                                </div>
+
+                                <div>
+                                    <div class="flex items-center gap-1 mb-1.5">
+                                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Redirect URI</label>
+                                        <div class="tooltip">
+                                            <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span class="tooltip-text">URI where the authorization server will redirect after authentication. Must match a registered redirect URI.</span>
+                                        </div>
+                                    </div>
+                                    <input type="text" x-model="authcode.redirectUri" placeholder="https://yourapp.com/callback"
+                                           class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100">
+                                </div>
+
+                                <div>
+                                    <div class="flex items-center gap-1 mb-1.5">
+                                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Scope</label>
+                                        <div class="tooltip">
+                                            <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span class="tooltip-text">Space-separated list of scopes your application is requesting (e.g., "openid profile email").</span>
+                                        </div>
+                                    </div>
+                                    <input type="text" x-model="authcode.scope" placeholder="openid profile email"
+                                           class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100">
+                                </div>
+
+                                <div>
+                                    <div class="flex items-center gap-1 mb-1.5">
+                                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">State (Optional)</label>
+                                        <div class="tooltip">
+                                            <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span class="tooltip-text">Optional random value for CSRF protection. Will be returned unchanged in the callback.</span>
+                                        </div>
+                                    </div>
+                                    <input type="text" x-model="authcode.state" placeholder="random-state-value"
+                                           class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100">
+                                </div>
+
+                                <div class="flex items-center space-x-2">
+                                    <input type="checkbox" x-model="authcode.usePKCE" class="w-3.5 h-3.5 text-blue-600 rounded">
+                                    <label class="text-xs text-gray-700 dark:text-gray-300 font-medium">Use PKCE (Proof Key for Code Exchange)</label>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+                                <button @click="buildAuthCodeUrl()" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Build Authorization URL
+                                </button>
+                                <button @click="clearAuthCode()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Clear
+                                </button>
+                            </div>
+
+                            <div x-show="authcode.generatedUrl" class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between items-center mb-1.5">
+                                        <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Authorization URL</label>
+                                        <button @click="copy(authcode.generatedUrl)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                    </div>
+                                    <pre class="bg-gray-900 dark:bg-gray-950 text-green-400 p-3 rounded-md text-[11px] overflow-auto whitespace-pre-wrap break-all" x-text="authcode.generatedUrl"></pre>
+                                </div>
+
+                                <div x-show="authcode.usePKCE && authcode.codeVerifier">
+                                    <div class="flex justify-between items-center mb-1.5">
+                                        <div class="flex items-center gap-1">
+                                            <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Code Verifier (Save This!)</label>
+                                            <div class="tooltip">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span class="tooltip-text">You must send this code_verifier when exchanging the authorization code for tokens. Keep it secure!</span>
+                                            </div>
+                                        </div>
+                                        <button @click="copy(authcode.codeVerifier)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                    </div>
+                                    <pre class="bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 p-3 rounded-md text-[11px] overflow-auto whitespace-pre-wrap break-all border-2 border-orange-300 dark:border-orange-700" x-text="authcode.codeVerifier"></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Unix Time Converter -->
+                    <div x-show="activeTool === 'unixtime'" x-cloak>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <!-- Timestamp to Readable -->
+                            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                                <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Convert Unix timestamps to readable dates and ISO strings.</p>
+
+                                <div class="space-y-3">
+                                    <div>
+                                        <div class="flex items-center gap-1 mb-1.5">
+                                            <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Unix Timestamp</label>
+                                            <div class="tooltip">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span class="tooltip-text">Unix timestamp in seconds since January 1, 1970 (Unix epoch).</span>
+                                            </div>
+                                        </div>
+                                        <input type="text" x-model="unixtime.epochInput" placeholder="1704067200"
+                                               class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100">
+                                    </div>
+
+                                    <button @click="convertToReadable()" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                        Convert to Date
+                                    </button>
+
+                                    <div x-show="unixtime.readable">
+                                        <div class="flex justify-between items-center mb-1.5">
+                                            <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Readable Date</label>
+                                            <button @click="copy(unixtime.readable)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                        </div>
+                                        <pre class="bg-gray-900 dark:bg-gray-950 text-green-400 p-3 rounded-md text-[11px] overflow-auto whitespace-pre-wrap" x-text="unixtime.readable"></pre>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Readable to Timestamp -->
+                            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                                <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Convert readable dates to Unix timestamps quickly.</p>
+
+                                <div class="space-y-3">
+                                    <div>
+                                        <div class="flex items-center gap-1 mb-1.5">
+                                            <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Date & Time</label>
+                                            <div class="tooltip">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span class="tooltip-text">Enter a date and time in ISO format or use the datetime picker.</span>
+                                            </div>
+                                        </div>
+                                        <input type="datetime-local" x-model="unixtime.datetime"
+                                               class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md text-xs text-gray-900 dark:text-gray-100">
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+                                        <button @click="convertToEpoch()" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                            Convert to Timestamp
+                                        </button>
+                                        <button @click="clearUnixTime()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                            Clear
+                                        </button>
+                                    </div>
+
+                                    <div x-show="unixtime.epoch">
+                                        <div class="flex justify-between items-center mb-1.5">
+                                            <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Unix Timestamp</label>
+                                            <button @click="copy(unixtime.epoch)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                        </div>
+                                        <pre class="bg-gray-900 dark:bg-gray-950 text-blue-400 p-3 rounded-md text-[11px] overflow-auto whitespace-pre-wrap" x-text="unixtime.epoch"></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- JWT Inspector -->
+                    <div x-show="activeTool === 'jwt'" x-cloak>
+                        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Inspect JWT tokens and view decoded header, payload, and claims with timestamp validation.</p>
+
+                            <div class="space-y-3">
+                                <div>
+                                    <div class="flex items-center gap-1 mb-1.5">
+                                        <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">JWT Token</label>
+                                        <div class="tooltip">
+                                            <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span class="tooltip-text">Paste a JWT token (header.payload.signature format)</span>
+                                        </div>
+                                    </div>
+                                    <textarea x-model="jwt.input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
+                                              @input="inspectJWT()"
+                                              class="w-full px-2.5 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-md font-mono text-xs text-gray-900 dark:text-gray-100 h-20"></textarea>
+                                </div>
+
+                                <div x-show="jwt.decoded" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                    <!-- Header -->
+                                    <div>
+                                        <div class="flex justify-between items-center mb-1.5">
+                                            <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Header</label>
+                                            <button @click="copy(jwt.header)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                        </div>
+                                        <pre class="bg-gray-900 dark:bg-gray-950 text-green-400 p-3 rounded-md text-[11px] overflow-auto" x-text="jwt.header"></pre>
+                                    </div>
+
+                                    <!-- Payload -->
+                                    <div>
+                                        <div class="flex justify-between items-center mb-1.5">
+                                            <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Payload</label>
+                                            <button @click="copy(jwt.payload)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                        </div>
+                                        <pre class="bg-gray-900 dark:bg-gray-950 text-blue-400 p-3 rounded-md text-[11px] overflow-auto" x-text="jwt.payload"></pre>
+                                    </div>
+                                </div>
+
+                                <!-- Claims Info -->
+                                <div x-show="jwt.decoded" class="bg-gray-50 dark:bg-gray-900 p-3 rounded-md border border-gray-300 dark:border-gray-600">
+                                    <div class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase mb-2">Claims Info</div>
+                                    <div class="space-y-2 text-[11px]">
+                                        <div x-show="jwt.decoded.validity" class="flex items-center gap-2">
+                                            <span class="text-gray-600 dark:text-gray-400">Validity:</span>
+                                            <span :class="jwt.decoded.validity === 'Valid' ? 'text-green-600' : 'text-red-600'" x-text="jwt.decoded.validity"></span>
+                                        </div>
+                                        <div x-show="jwt.decoded.iat" class="flex items-center gap-2">
+                                            <span class="text-gray-600 dark:text-gray-400">Issued At:</span>
+                                            <span class="text-gray-900 dark:text-gray-100 font-mono" x-text="jwt.decoded.iat"></span>
+                                        </div>
+                                        <div x-show="jwt.decoded.exp" class="flex items-center gap-2">
+                                            <span class="text-gray-600 dark:text-gray-400">Expires:</span>
+                                            <span class="text-gray-900 dark:text-gray-100 font-mono" x-text="jwt.decoded.exp"></span>
+                                        </div>
+                                        <div x-show="jwt.decoded.nbf" class="flex items-center gap-2">
+                                            <span class="text-gray-600 dark:text-gray-400">Not Before:</span>
+                                            <span class="text-gray-900 dark:text-gray-100 font-mono" x-text="jwt.decoded.nbf"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button @click="clearJWT()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                    Clear
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Password Generator -->
+                    <div x-show="activeTool === 'password'" x-cloak>
+                        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Generate secure random passwords with customizable character sets.</p>
+
+                            <div class="space-y-3">
+                                <div>
+                                    <div class="flex items-center gap-1 mb-1.5">
+                                        <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Password Length</label>
+                                        <div class="tooltip">
+                                            <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span class="tooltip-text">Length of the generated password (8-128 characters)</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" x-model.number="password.length" min="8" max="128" class="w-full">
+                                    <div class="text-right text-xs text-gray-600 dark:text-gray-400 mt-1" x-text="'Length: ' + password.length"></div>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" x-model="password.uppercase" class="w-3 h-3 rounded">
+                                        <span class="text-[10px] text-gray-600 dark:text-gray-400">Uppercase (A-Z)</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" x-model="password.lowercase" class="w-3 h-3 rounded">
+                                        <span class="text-[10px] text-gray-600 dark:text-gray-400">Lowercase (a-z)</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" x-model="password.numbers" class="w-3 h-3 rounded">
+                                        <span class="text-[10px] text-gray-600 dark:text-gray-400">Numbers (0-9)</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" x-model="password.special" class="w-3 h-3 rounded">
+                                        <span class="text-[10px] text-gray-600 dark:text-gray-400">Special (!@#$%^&*)</span>
+                                    </label>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <button @click="generatePassword()" class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                        Generate
+                                    </button>
+                                    <button @click="clearPassword()" class="w-full bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-900 dark:text-white font-semibold py-2 rounded-md transition-colors text-xs">
+                                        Clear
+                                    </button>
+                                </div>
+
+                                <div x-show="password.generated">
+                                    <div class="flex justify-between items-center mb-1.5">
+                                        <label class="text-[10px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Generated Password</label>
+                                        <button @click="copy(password.generated)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] rounded transition-colors font-medium">Copy</button>
+                                    </div>
+                                    <div class="bg-gray-900 dark:bg-gray-950 text-amber-400 p-3 rounded-md font-mono text-sm break-all font-bold" x-text="password.generated"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast -->
+    <div x-show="showToast"
+         x-transition
+         x-cloak
+         class="fixed bottom-6 right-6 bg-green-600 text-white px-4 py-2 rounded-md shadow-xl flex items-center space-x-2 z-50">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+        </svg>
+        <span class="font-semibold text-xs">Copied!</span>
+    </div>
+
+    <script>
+        function app() {
+            return {
+                darkMode: false,
+                sidebarCollapsed: false,
+                activeTool: 'base64',
+                showToast: false,
+
+                keyPair: null,
+                jkt: '',
+                publicJwk: null,
+
+                dpop: {
+                    1: { htm: 'POST', htu: '', drift: 0, result: '', ath: '' },
+                    2: { htm: 'GET', htu: '', drift: 0, result: '', ath: '' }
+                },
+
+                password: {
+                    length: 20,
+                    uppercase: true,
+                    lowercase: true,
+                    numbers: true,
+                    special: true,
+                    generated: ''
+                },
+
+                jwt: {
+                    input: '',
+                    header: '',
+                    payload: '',
+                    decoded: null
+                },
+
+                base64: {
+                    input: '',
+                    output: '',
+                    samlData: null,
+                    jwtData: null,
+                    error: '',
+                    lastAction: ''
+                },
+
+                saml: {
+                    input: '',
+                    parsed: null,
+                    formatted: '',
+                    raw: '',
+                    error: ''
+                },
+
+                samlCert: {
+                    input: '',
+                    fingerprint: '',
+                    matchStatus: '',
+                    matchDetails: '',
+                    error: ''
+                },
+
+                cert: {
+                    input: '',
+                    parsed: null
+                },
+
+                pkce: {
+                    verifier: '',
+                    challenge: ''
+                },
+
+                authcode: {
+                    authUrl: '',
+                    clientId: '',
+                    redirectUri: '',
+                    scope: 'openid profile email',
+                    state: '',
+                    usePKCE: false,
+                    generatedUrl: '',
+                    codeVerifier: '',
+                    codeChallenge: ''
+                },
+
+                unixtime: {
+                    epochInput: '',
+                    readable: '',
+                    datetime: '',
+                    epoch: ''
+                },
+
+                tools: [
+                    {
+                        id: 'base64',
+                        name: 'Base64 Tools',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>'
+                    },
+                    {
+                        id: 'dpop',
+                        name: 'DPoP Generator',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>'
+                    },
+                    {
+                        id: 'jwt',
+                        name: 'JWT Inspector',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 21h7a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v11m0 5l4.879-4.879m0 0a3 3 0 104.243-4.242 3 3 0 00-4.243 4.242z"/></svg>'
+                    },
+                    {
+                        id: 'saml',
+                        name: 'SAML Inspector',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+                    },
+                    {
+                        id: 'authcode',
+                        name: 'Auth Code Builder',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>'
+                    },
+                    {
+                        id: 'pkce',
+                        name: 'PKCE Generator',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>'
+                    },
+                    {
+                        id: 'password',
+                        name: 'Password Gen',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>'
+                    },
+                    {
+                        id: 'cert',
+                        name: 'Cert Analyzer',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>'
+                    },
+                    {
+                        id: 'unixtime',
+                        name: 'Unix Time Converter',
+                        icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+                    }
+                ],
+
+                async init() {
+                    // Check for saved theme preference
+                    const savedTheme = localStorage.getItem('darkMode');
+                    if (savedTheme !== null) {
+                        this.darkMode = savedTheme === 'true';
+                    }
+
+                    try {
+                        this.keyPair = await crypto.subtle.generateKey(
+                            { name: "ECDSA", namedCurve: "P-256" },
+                            true,
+                            ["sign"]
+                        );
+                        const jwk = await crypto.subtle.exportKey("jwk", this.keyPair.publicKey);
+                        this.publicJwk = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
+                        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(this.publicJwk)));
+                        this.jkt = this.buf2b64(hash);
+                    } catch (e) {
+                        console.error('Key generation failed:', e);
+                    }
+                },
+
+                toggleDarkMode() {
+                    this.darkMode = !this.darkMode;
+                    localStorage.setItem('darkMode', this.darkMode);
+                },
+
+                generatePassword() {
+                    let charset = '';
+                    if (this.password.uppercase) charset += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+                    if (this.password.lowercase) charset += 'abcdefghijklmnopqrstuvwxyz';
+                    if (this.password.numbers) charset += '0123456789';
+                    if (this.password.special) charset += '!@#$%^&*()_+-=[]{}|;:,.<>?';
+
+                    if (!charset) {
+                        alert('Please select at least one character type');
+                        return;
+                    }
+
+                    const array = new Uint8Array(this.password.length);
+                    crypto.getRandomValues(array);
+                    this.password.generated = Array.from(array, byte => charset[byte % charset.length]).join('');
+                },
+
+                decodeJWT() {
+                    try {
+                        const parts = this.jwt.input.trim().split('.');
+                        if (parts.length !== 3) {
+                            this.jwt.header = '';
+                            this.jwt.payload = '';
+                            this.jwt.decoded = null;
+                            return;
+                        }
+
+                        const header = JSON.parse(atob(parts[0].replace(/-/g, '+').replace(/_/g, '/')));
+                        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+
+                        this.jwt.header = JSON.stringify(header, null, 2);
+                        this.jwt.payload = JSON.stringify(payload, null, 2);
+
+                        const decoded = {};
+                        if (payload.iat) decoded.iat = new Date(payload.iat * 1000).toLocaleString();
+                        if (payload.exp) {
+                            decoded.exp = new Date(payload.exp * 1000).toLocaleString();
+                            decoded.validity = payload.exp > Date.now() / 1000 ? 'Valid' : 'Expired';
+                        }
+                        if (payload.nbf) decoded.nbf = new Date(payload.nbf * 1000).toLocaleString();
+
+                        this.jwt.decoded = decoded;
+                    } catch (e) {
+                        this.jwt.header = '';
+                        this.jwt.payload = '';
+                        this.jwt.decoded = null;
+                    }
+                },
+
+                async processBase64(action) {
+                    try {
+                        this.base64.error = '';
+                        this.base64.lastAction = action;
+                        this.base64.jwtData = null;
+                        if (!this.base64.input.trim()) {
+                            this.base64.output = '';
+                            this.base64.samlData = null;
+                            this.base64.error = 'Please enter input to process.';
+                            return;
+                        }
+
+                        if (action === 'decode') {
+                            const decoded = atob(this.base64.input.trim());
+                            
+                            // Check for SAML first
+                            const isSAML = decoded.includes('<saml') || decoded.includes('xmlns:saml') ||
+                                          decoded.includes('AuthnRequest') || decoded.includes('Response');
+                            if (isSAML) {
+                                this.base64.samlData = this.parseSAML(decoded);
+                                this.base64.output = this.formatXML(decoded);
+                                await this.verifySamlCertMatch(this.base64.samlData);
+                                return;
+                            }
+                            
+                            // Check for JWT
+                            const jwtPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/;
+                            if (jwtPattern.test(decoded)) {
+                                const parts = decoded.split('.');
+                                try {
+                                    const header = JSON.parse(atob(parts[0]));
+                                    const payload = JSON.parse(atob(parts[1]));
+                                    
+                                    const now = Math.floor(Date.now() / 1000);
+                                    let validity = 'Valid';
+                                    if (payload.exp && payload.exp < now) {
+                                        validity = 'Expired';
+                                    } else if (payload.nbf && payload.nbf > now) {
+                                        validity = 'Not Yet Valid';
+                                    }
+                                    
+                                    this.base64.jwtData = {
+                                        header: JSON.stringify(header, null, 2),
+                                        payload: JSON.stringify(payload, null, 2),
+                                        decoded: {
+                                            ...payload,
+                                            validity: validity,
+                                            iat: payload.iat ? new Date(payload.iat * 1000).toISOString() : null,
+                                            exp: payload.exp ? new Date(payload.exp * 1000).toISOString() : null,
+                                            nbf: payload.nbf ? new Date(payload.nbf * 1000).toISOString() : null
+                                        }
+                                    };
+                                    this.base64.output = JSON.stringify(payload, null, 2);
+                                    this.base64.samlData = null;
+                                    return;
+                                } catch (e) {
+                                    // Not a valid JWT, treat as plain text
+                                }
+                            }
+                            
+                            // Plain text
+                            this.base64.samlData = null;
+                            this.base64.output = decoded;
+                        } else {
+                            this.base64.output = btoa(this.base64.input);
+                            this.base64.samlData = null;
+                            this.base64.jwtData = null;
+                        }
+                    } catch (e) {
+                        this.base64.output = '';
+                        this.base64.error = 'Error: ' + e.message;
+                        this.base64.samlData = null;
+                        this.base64.jwtData = null;
+                    }
+                },
+
+                async inspectSAML() {
+                    try {
+                        this.saml.error = '';
+                        this.saml.parsed = null;
+                        this.saml.formatted = '';
+                        this.saml.raw = '';
+
+                        const input = this.saml.input.trim();
+                        if (!input) {
+                            this.saml.error = 'Please paste a SAML message.';
+                            return;
+                        }
+
+                        let xml = input;
+                        if (!input.includes('<')) {
+                            try {
+                                const decoded = atob(input);
+                                if (decoded.includes('<')) {
+                                    xml = decoded;
+                                } else {
+                                    this.saml.error = 'Decoded content does not appear to be XML.';
+                                    return;
+                                }
+                            } catch (e) {
+                                this.saml.error = 'Input is not valid Base64 or XML.';
+                                return;
+                            }
+                        }
+
+                        this.saml.raw = xml;
+                        this.saml.formatted = this.formatXML(xml);
+                        this.saml.parsed = this.parseSAML(xml);
+
+                        if (this.saml.parsed) {
+                            await this.verifySamlCertMatch(this.saml.parsed);
+                        }
+
+                        if (!this.saml.parsed) {
+                            this.saml.error = 'Unable to parse SAML content.';
+                        }
+                    } catch (e) {
+                        this.saml.error = 'Error: ' + e.message;
+                    }
+                },
+
+                parseSAML(xml) {
+                    try {
+                        const parser = new DOMParser();
+                        const doc = parser.parseFromString(xml, 'text/xml');
+                        if (doc.querySelector('parsererror')) {
+                            return null;
+                        }
+
+                        const data = {};
+
+                        // Determine type
+                        const isRequest = xml.includes('AuthnRequest') || xml.includes('LogoutRequest');
+                        data.type = isRequest ? 'SAML Request' : 'SAML Response';
+
+                        const responseEl = doc.querySelector('Response');
+                        const requestEl = doc.querySelector('AuthnRequest, LogoutRequest');
+                        const assertionEl = doc.querySelector('Assertion');
+
+                        data.messageId = responseEl?.getAttribute('ID') || requestEl?.getAttribute('ID') || assertionEl?.getAttribute('ID');
+                        data.inResponseTo = responseEl?.getAttribute('InResponseTo') || requestEl?.getAttribute('InResponseTo');
+
+                        // Check for signatures
+                        const hasSignature = doc.querySelector('Signature') !== null;
+                        const responseSignature = doc.querySelector('Response > Signature');
+                        const assertionSignature = doc.querySelector('Assertion > Signature');
+
+                        data.signed = hasSignature;
+                        if (hasSignature) {
+                            if (responseSignature && assertionSignature) {
+                                data.signatureType = 'Response & Assertion Signed';
+                            } else if (responseSignature) {
+                                data.signatureType = 'Response Signed';
+                            } else if (assertionSignature) {
+                                data.signatureType = 'Assertion Signed';
+                            } else {
+                                data.signatureType = 'Signed';
+                            }
+                        }
+
+                        // Extract issue instant
+                        const issueInstantStr = doc.querySelector('[IssueInstant]')?.getAttribute('IssueInstant');
+                        if (issueInstantStr) {
+                            const issueInstantDate = new Date(issueInstantStr);
+                            data.issueInstant = issueInstantDate.toLocaleString();
+                            
+                            // Check if expired (older than now)
+                            const now = new Date();
+                            data.isIssueInstantExpired = issueInstantDate < now;
+                        }
+
+                        // Extract issuer
+                        const issuer = doc.querySelector('Issuer')?.textContent;
+                        if (issuer) data.issuer = issuer;
+
+                        // Extract destination
+                        const destination = doc.querySelector('[Destination]')?.getAttribute('Destination');
+                        if (destination) data.destination = destination;
+
+                        // Extract audience
+                        const audience = doc.querySelector('Audience')?.textContent;
+                        if (audience) data.audience = audience;
+
+                        // Extract status
+                        const status = doc.querySelector('StatusCode')?.getAttribute('Value');
+                        if (status) data.status = status;
+
+                        // Extract NameID and SessionIndex
+                        const nameId = doc.querySelector('NameID')?.textContent;
+                        if (nameId) data.nameId = nameId;
+                        const sessionIndex = doc.querySelector('AuthnStatement')?.getAttribute('SessionIndex');
+                        if (sessionIndex) data.sessionIndex = sessionIndex;
+
+                        // Extract conditions
+                        const conditionsEl = doc.querySelector('Conditions');
+                        const notBefore = conditionsEl?.getAttribute('NotBefore');
+                        if (notBefore) data.notBefore = new Date(notBefore).toLocaleString();
+                        const notOnOrAfter = conditionsEl?.getAttribute('NotOnOrAfter');
+                        if (notOnOrAfter) data.notOnOrAfter = new Date(notOnOrAfter).toLocaleString();
+
+                        // Extract attributes
+                        const attributes = doc.querySelectorAll('Attribute');
+                        if (attributes.length > 0) {
+                            data.attributes = [];
+                            attributes.forEach(attr => {
+                                const name = attr.getAttribute('Name');
+                                const value = attr.querySelector('AttributeValue')?.textContent;
+                                if (name && value) {
+                                    data.attributes.push({ name, value });
+                                }
+                            });
+                        }
+
+                        // Extract embedded certificates (X509Certificate) if present
+                        const certNodes = doc.querySelectorAll('X509Certificate');
+                        if (certNodes.length > 0) {
+                            data.certificates = Array.from(certNodes)
+                                .map(node => (node.textContent || '').replace(/\s+/g, ''))
+                                .filter(Boolean);
+                        } else {
+                            data.certificates = [];
+                        }
+
+                        return data;
+                    } catch (e) {
+                        console.error('SAML parse error:', e);
+                        return null;
+                    }
+                },
+
+                formatXML(xml) {
+                    const reg = /(>)(<)(\/*)/g;
+                    xml = xml.replace(reg, '$1\n$2$3');
+                    let formatted = '';
+                    let pad = 0;
+                    xml.split('\n').forEach((node) => {
+                        let indent = 0;
+                        if (node.match(/.+<\/\w[^>]*>$/)) {
+                            indent = 0;
+                        } else if (node.match(/^<\/\w/)) {
+                            if (pad > 0) pad -= 1;
+                        } else if (node.match(/^<\w([^>]*[^\/])?>.*$/)) {
+                            indent = 1;
+                        }
+                        formatted += '  '.repeat(pad) + node + '\n';
+                        pad += indent;
+                    });
+                    return formatted;
+                },
+
+                normalizeCertInputToBase64List(input) {
+                    const trimmed = (input || '').trim();
+                    if (!trimmed) return [];
+
+                    const pemBlocks = trimmed.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g);
+                    if (pemBlocks && pemBlocks.length) {
+                        return pemBlocks.map(block => block
+                            .replace(/-----BEGIN CERTIFICATE-----/, '')
+                            .replace(/-----END CERTIFICATE-----/, '')
+                            .replace(/\s/g, ''))
+                            .filter(Boolean);
+                    }
+
+                    return [trimmed.replace(/\s/g, '')].filter(Boolean);
+                },
+
+                base64ToBytes(base64) {
+                    const binaryString = atob(base64);
+                    const bytes = new Uint8Array(binaryString.length);
+                    for (let i = 0; i < binaryString.length; i++) {
+                        bytes[i] = binaryString.charCodeAt(i);
+                    }
+                    return bytes;
+                },
+
+                async sha256FingerprintFromBase64(base64) {
+                    const bytes = this.base64ToBytes(base64);
+                    const sha256 = await crypto.subtle.digest('SHA-256', bytes);
+                    return Array.from(new Uint8Array(sha256))
+                        .map(b => b.toString(16).padStart(2, '0'))
+                        .join(':')
+                        .toUpperCase();
+                },
+
+                async verifySamlCertMatch(samlData) {
+                    try {
+                        this.samlCert.error = '';
+                        this.samlCert.matchStatus = '';
+                        this.samlCert.matchDetails = '';
+                        this.samlCert.fingerprint = '';
+
+                        if (!samlData) {
+                            this.samlCert.matchStatus = 'No SAML data to verify';
+                            return;
+                        }
+
+                        const inputCerts = this.normalizeCertInputToBase64List(this.samlCert.input);
+                        if (inputCerts.length === 0) {
+                            this.samlCert.matchStatus = 'Paste an IdP certificate to verify';
+                            return;
+                        }
+
+                        const samlCerts = samlData.certificates || [];
+                        if (samlCerts.length === 0) {
+                            this.samlCert.matchStatus = 'No certificate found in SAML response';
+                            return;
+                        }
+
+                        const inputFingerprints = await Promise.all(
+                            inputCerts.map(cert => this.sha256FingerprintFromBase64(cert))
+                        );
+                        const samlFingerprints = await Promise.all(
+                            samlCerts.map(cert => this.sha256FingerprintFromBase64(cert))
+                        );
+
+                        this.samlCert.fingerprint = inputFingerprints.join(' | ');
+
+                        const match = inputFingerprints.some(fp => samlFingerprints.includes(fp));
+                        if (match) {
+                            const matched = inputFingerprints.find(fp => samlFingerprints.includes(fp));
+                            this.samlCert.matchStatus = 'Match';
+                            this.samlCert.matchDetails = 'Matched cert SHA-256: ' + matched;
+                        } else {
+                            this.samlCert.matchStatus = 'No Match';
+                            this.samlCert.matchDetails = 'SAML cert SHA-256: ' + samlFingerprints.join(' | ');
+                        }
+                    } catch (e) {
+                        this.samlCert.error = 'Cert verification error: ' + e.message;
+                    }
+                },
+
+                async analyzeCertificate() {
+                    try {
+                        const pem = this.cert.input.trim();
+                        if (!pem.includes('BEGIN CERTIFICATE')) {
+                            alert('Please paste a valid PEM certificate');
+                            return;
+                        }
+
+                        const base64 = pem
+                            .replace(/-----BEGIN CERTIFICATE-----/, '')
+                            .replace(/-----END CERTIFICATE-----/, '')
+                            .replace(/\s/g, '');
+
+                        const binaryString = atob(base64);
+                        const bytes = new Uint8Array(binaryString.length);
+                        for (let i = 0; i < binaryString.length; i++) {
+                            bytes[i] = binaryString.charCodeAt(i);
+                        }
+
+                        const parsed = this.parseCertificateASN1(bytes);
+
+                        const sha256 = await crypto.subtle.digest('SHA-256', bytes);
+                        const sha1 = await crypto.subtle.digest('SHA-1', bytes);
+
+                        parsed.sha256 = Array.from(new Uint8Array(sha256))
+                            .map(b => b.toString(16).padStart(2, '0'))
+                            .join(':').toUpperCase();
+
+                        parsed.sha1 = Array.from(new Uint8Array(sha1))
+                            .map(b => b.toString(16).padStart(2, '0'))
+                            .join(':').toUpperCase();
+
+                        this.cert.parsed = parsed;
+                    } catch (e) {
+                        alert('Error parsing certificate: ' + e.message);
+                        console.error(e);
+                    }
+                },
+
+                parseCertificateASN1(bytes) {
+                    let pos = 0;
+
+                    const readLength = () => {
+                        let len = bytes[pos++];
+                        if (len & 0x80) {
+                            const numBytes = len & 0x7f;
+                            len = 0;
+                            for (let i = 0; i < numBytes; i++) {
+                                len = (len << 8) | bytes[pos++];
+                            }
+                        }
+                        return len;
+                    };
+
+                    const readTag = () => bytes[pos++];
+                    const readValue = (len) => {
+                        const val = bytes.slice(pos, pos + len);
+                        pos += len;
+                        return val;
+                    };
+
+                    const parseOID = (data) => {
+                        const oid = [];
+                        oid.push(Math.floor(data[0] / 40));
+                        oid.push(data[0] % 40);
+                        let value = 0;
+                        for (let i = 1; i < data.length; i++) {
+                            value = (value << 7) | (data[i] & 0x7f);
+                            if ((data[i] & 0x80) === 0) {
+                                oid.push(value);
+                                value = 0;
+                            }
+                        }
+                        return oid.join('.');
+                    };
+
+                    const parseString = (data) => new TextDecoder('utf-8', {fatal: false}).decode(data);
+
+                    const parseTime = (data) => {
+                        const str = parseString(data);
+                        if (str.length === 13 || str.length === 15) {
+                            let year = parseInt(str.substring(0, 2));
+                            year += (year < 50) ? 2000 : 1900;
+                            const month = str.substring(2, 4);
+                            const day = str.substring(4, 6);
+                            const hour = str.substring(6, 8);
+                            const min = str.substring(8, 10);
+                            const sec = str.substring(10, 12);
+                            return new Date(`${year}-${month}-${day}T${hour}:${min}:${sec}Z`).toLocaleString();
+                        } else {
+                            const year = str.substring(0, 4);
+                            const month = str.substring(4, 6);
+                            const day = str.substring(6, 8);
+                            const hour = str.substring(8, 10);
+                            const min = str.substring(10, 12);
+                            const sec = str.substring(12, 14);
+                            return new Date(`${year}-${month}-${day}T${hour}:${min}:${sec}Z`).toLocaleString();
+                        }
+                    };
+
+                    const parseDN = (data) => {
+                        let dnPos = 0;
+                        const components = [];
+                        while (dnPos < data.length) {
+                            const setTag = data[dnPos++];
+                            const setLen = data[dnPos++];
+                            const setEnd = dnPos + setLen;
+                            while (dnPos < setEnd) {
+                                const seqTag = data[dnPos++];
+                                const seqLen = data[dnPos++];
+                                const oidTag = data[dnPos++];
+                                const oidLen = data[dnPos++];
+                                const oid = parseOID(data.slice(dnPos, dnPos + oidLen));
+                                dnPos += oidLen;
+                                const valTag = data[dnPos++];
+                                const valLen = data[dnPos++];
+                                const value = parseString(data.slice(dnPos, dnPos + valLen));
+                                dnPos += valLen;
+                                const oidMap = {
+                                    '2.5.4.3': 'CN',
+                                    '2.5.4.6': 'C',
+                                    '2.5.4.7': 'L',
+                                    '2.5.4.8': 'ST',
+                                    '2.5.4.10': 'O',
+                                    '2.5.4.11': 'OU'
+                                };
+                                const key = oidMap[oid] || oid;
+                                components.push(`${key}=${value}`);
+                            }
+                        }
+                        return components.join(', ');
+                    };
+
+                    try {
+                        readTag();
+                        readLength();
+                        readTag();
+                        const tbsLen = readLength();
+                        const tbsStart = pos;
+
+                        let version = 1;
+                        if (bytes[pos] === 0xa0) {
+                            pos++;
+                            readLength();
+                            readTag();
+                            const verLen = readLength();
+                            version = bytes[pos] + 1;
+                            pos += verLen;
+                        }
+
+                        readTag();
+                        const serialLen = readLength();
+                        const serialBytes = readValue(serialLen);
+                        const serialNumber = Array.from(serialBytes)
+                            .map(b => b.toString(16).padStart(2, '0'))
+                            .join(':').toUpperCase();
+
+                        readTag();
+                        const sigAlgLen = readLength();
+                        const sigAlgStart = pos;
+                        readTag();
+                        const sigOidLen = readLength();
+                        const sigOid = parseOID(readValue(sigOidLen));
+                        pos = sigAlgStart + sigAlgLen;
+
+                        const sigAlgMap = {
+                            '1.2.840.113549.1.1.5': 'sha1WithRSAEncryption',
+                            '1.2.840.113549.1.1.11': 'sha256WithRSAEncryption',
+                            '1.2.840.113549.1.1.12': 'sha384WithRSAEncryption',
+                            '1.2.840.113549.1.1.13': 'sha512WithRSAEncryption',
+                            '1.2.840.10045.4.3.2': 'ecdsa-with-SHA256',
+                            '1.2.840.10045.4.3.3': 'ecdsa-with-SHA384'
+                        };
+
+                        readTag();
+                        const issuerLen = readLength();
+                        const issuer = parseDN(readValue(issuerLen));
+
+                        readTag();
+                        readLength();
+                        const notBeforeTag = readTag();
+                        const notBeforeLen = readLength();
+                        const validFrom = parseTime(readValue(notBeforeLen));
+                        const notAfterTag = readTag();
+                        const notAfterLen = readLength();
+                        const validTo = parseTime(readValue(notAfterLen));
+
+                        readTag();
+                        const subjectLen = readLength();
+                        const subject = parseDN(readValue(subjectLen));
+
+                        readTag();
+                        const pkLen = readLength();
+                        const pkStart = pos;
+                        readTag();
+                        const pkAlgLen = readLength();
+                        readTag();
+                        const pkOidLen = readLength();
+                        const pkOid = parseOID(readValue(pkOidLen));
+
+                        const pkAlgMap = {
+                            '1.2.840.113549.1.1.1': 'RSA',
+                            '1.2.840.10045.2.1': 'EC',
+                            '1.2.840.10040.4.1': 'DSA'
+                        };
+
+                        const publicKeyAlgorithm = pkAlgMap[pkOid] || pkOid;
+
+                        return {
+                            version: `v${version}`,
+                            serialNumber,
+                            signatureAlgorithm: sigAlgMap[sigOid] || sigOid,
+                            issuer,
+                            validFrom,
+                            validTo,
+                            subject,
+                            publicKeyAlgorithm
+                        };
+                    } catch (e) {
+                        console.error('Parse error:', e);
+                        throw new Error('Failed to parse certificate structure');
+                    }
+                },
+
+                async signDPoP(step) {
+                    try {
+                        const ctx = this.dpop[step];
+
+                        // Validate required fields
+                        if (!ctx.htu) {
+                            alert('HTU (Endpoint URL) is required');
+                            return;
+                        }
+                        if (step === 2 && !ctx.ath) {
+                            alert('Access Token (ath) is required for Step 2');
+                            return;
+                        }
+
+                        const header = { typ: "dpop+jwt", alg: "ES256", jwk: this.publicJwk };
+                        const payload = {
+                            jti: Math.random().toString(36).substring(2, 15),
+                            htm: ctx.htm,
+                            htu: ctx.htu,
+                            iat: Math.floor(Date.now() / 1000) + ctx.drift
+                        };
+
+                        if (step === 2 && ctx.ath) {
+                            const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ctx.ath));
+                            payload.ath = this.buf2b64(hash);
+                        }
+
+                        const unsigned = this.buf2b64(new TextEncoder().encode(JSON.stringify(header))) + "." +
+                                       this.buf2b64(new TextEncoder().encode(JSON.stringify(payload)));
+                        const sig = await crypto.subtle.sign(
+                            { name: "ECDSA", hash: "SHA-256" },
+                            this.keyPair.privateKey,
+                            new TextEncoder().encode(unsigned)
+                        );
+                        ctx.result = unsigned + "." + this.buf2b64(sig);
+                    } catch (e) {
+                        alert('Error: ' + e.message);
+                    }
+                },
+
+                async generatePKCE() {
+                    try {
+                        const array = new Uint8Array(32);
+                        crypto.getRandomValues(array);
+                        this.pkce.verifier = btoa(String.fromCharCode(...array))
+                            .replace(/\+/g, '-')
+                            .replace(/\//g, '_')
+                            .replace(/=/g, '');
+
+                        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.pkce.verifier));
+                        this.pkce.challenge = btoa(String.fromCharCode(...new Uint8Array(hash)))
+                            .replace(/\+/g, '-')
+                            .replace(/\//g, '_')
+                            .replace(/=/g, '');
+                    } catch (e) {
+                        alert('Error generating PKCE: ' + e.message);
+                    }
+                },
+
+                async buildAuthCodeUrl() {
+                    try {
+                        if (!this.authcode.authUrl || !this.authcode.clientId || !this.authcode.redirectUri) {
+                            alert('Please fill in Authorization Endpoint, Client ID, and Redirect URI');
+                            return;
+                        }
+
+                        const params = new URLSearchParams({
+                            response_type: 'code',
+                            client_id: this.authcode.clientId,
+                            redirect_uri: this.authcode.redirectUri,
+                            scope: this.authcode.scope || 'openid profile email'
+                        });
+
+                        if (this.authcode.state) {
+                            params.append('state', this.authcode.state);
+                        }
+
+                        if (this.authcode.usePKCE) {
+                            // Generate PKCE
+                            const array = new Uint8Array(32);
+                            crypto.getRandomValues(array);
+                            this.authcode.codeVerifier = btoa(String.fromCharCode(...array))
+                                .replace(/\+/g, '-')
+                                .replace(/\//g, '_')
+                                .replace(/=/g, '');
+
+                            const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.authcode.codeVerifier));
+                            this.authcode.codeChallenge = btoa(String.fromCharCode(...new Uint8Array(hash)))
+                                .replace(/\+/g, '-')
+                                .replace(/\//g, '_')
+                                .replace(/=/g, '');
+
+                            params.append('code_challenge', this.authcode.codeChallenge);
+                            params.append('code_challenge_method', 'S256');
+                        }
+
+                        this.authcode.generatedUrl = `${this.authcode.authUrl}?${params.toString()}`;
+                    } catch (e) {
+                        alert('Error building URL: ' + e.message);
+                    }
+                },
+
+                convertToReadable() {
+                    try {
+                        if (!this.unixtime.epochInput) {
+                            alert('Please enter a Unix timestamp');
+                            return;
+                        }
+                        const date = new Date(parseInt(this.unixtime.epochInput) * 1000);
+                        this.unixtime.readable = date.toLocaleString() + '\n' + date.toISOString();
+                    } catch (e) {
+                        alert('Error converting timestamp: ' + e.message);
+                    }
+                },
+
+                convertToEpoch() {
+                    try {
+                        if (!this.unixtime.datetime) {
+                            alert('Please enter a date and time');
+                            return;
+                        }
+                        const date = new Date(this.unixtime.datetime);
+                        this.unixtime.epoch = Math.floor(date.getTime() / 1000).toString();
+                    } catch (e) {
+                        alert('Error converting date: ' + e.message);
+                    }
+                },
+
+                buf2b64(buf) {
+                    return btoa(String.fromCharCode(...new Uint8Array(buf)))
+                        .replace(/\+/g, '-')
+                        .replace(/\//g, '_')
+                        .replace(/=+$/, '');
+                },
+
+                copy(txt) {
+                    if (!txt) return;
+                    navigator.clipboard.writeText(txt).then(() => {
+                        this.showToast = true;
+                        setTimeout(() => this.showToast = false, 2000);
+                    });
+                },
+
+                clearPassword() {
+                    this.password.generated = '';
+                    this.password.length = 16;
+                    this.password.uppercase = true;
+                    this.password.lowercase = true;
+                    this.password.numbers = true;
+                    this.password.special = true;
+                },
+
+                clearJWT() {
+                    this.jwt.input = '';
+                    this.jwt.header = '';
+                    this.jwt.payload = '';
+                    this.jwt.decoded = null;
+                },
+
+                clearBase64() {
+                    this.base64.input = '';
+                    this.base64.output = '';
+                    this.base64.samlData = null;
+                    this.base64.jwtData = null;
+                    this.base64.error = '';
+                    this.base64.lastAction = '';
+                },
+
+                clearSAML() {
+                    this.saml.input = '';
+                    this.saml.parsed = null;
+                    this.saml.formatted = '';
+                    this.saml.raw = '';
+                    this.saml.error = '';
+                },
+
+                clearSamlCert() {
+                    this.samlCert.input = '';
+                    this.samlCert.fingerprint = '';
+                    this.samlCert.matchStatus = '';
+                    this.samlCert.matchDetails = '';
+                    this.samlCert.error = '';
+                },
+
+                clearCert() {
+                    this.cert.input = '';
+                    this.cert.parsed = null;
+                },
+
+                clearDPoP() {
+                    this.dpop.alg = 'RS256';
+                    this.dpop.typ = 'dpop+jwt';
+                    this.dpop.httpMethod = 'POST';
+                    this.dpop.httpUri = '';
+                    this.dpop.ath = '';
+                    this.dpop.generated = '';
+                    this.dpop.special = true;
+                },
+
+                clearPKCE() {
+                    this.pkce.verifier = '';
+                    this.pkce.challenge = '';
+                },
+
+                clearAuthCode() {
+                    this.authcode.authUrl = '';
+                    this.authcode.clientId = '';
+                    this.authcode.redirectUri = '';
+                    this.authcode.scope = 'openid profile email';
+                    this.authcode.state = '';
+                    this.authcode.usePKCE = false;
+                    this.authcode.generatedUrl = '';
+                    this.authcode.codeVerifier = '';
+                    this.authcode.codeChallenge = '';
+                },
+
+                clearUnixTime() {
+                    this.unixtime.epochInput = '';
+                    this.unixtime.readable = '';
+                    this.unixtime.datetime = '';
+                    this.unixtime.epoch = '';
+                },
+
+                inspectJWT() {
+                    try {
+                        this.jwt.header = '';
+                        this.jwt.payload = '';
+                        this.jwt.decoded = null;
+
+                        const token = this.jwt.input.trim();
+                        if (!token) return;
+
+                        const parts = token.split('.');
+                        if (parts.length !== 3) {
+                            return;
+                        }
+
+                        try {
+                            const header = JSON.parse(atob(parts[0]));
+                            const payload = JSON.parse(atob(parts[1]));
+
+                            const now = Math.floor(Date.now() / 1000);
+                            let validity = 'Valid';
+                            if (payload.exp && payload.exp < now) {
+                                validity = 'Expired';
+                            } else if (payload.nbf && payload.nbf > now) {
+                                validity = 'Not Yet Valid';
+                            }
+
+                            this.jwt.header = JSON.stringify(header, null, 2);
+                            this.jwt.payload = JSON.stringify(payload, null, 2);
+                            this.jwt.decoded = {
+                                ...payload,
+                                validity: validity,
+                                iat: payload.iat ? new Date(payload.iat * 1000).toISOString() : null,
+                                exp: payload.exp ? new Date(payload.exp * 1000).toISOString() : null,
+                                nbf: payload.nbf ? new Date(payload.nbf * 1000).toISOString() : null
+                            };
+                        } catch (e) {
+                            // Invalid JWT
+                        }
+                    } catch (e) {
+                        // Error parsing JWT
+                    }
+                },
+
+                clearJWT() {
+                    this.jwt.input = '';
+                    this.jwt.header = '';
+                    this.jwt.payload = '';
+                    this.jwt.decoded = null;
+                },
+
+                generatePassword() {
+                    const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+                    const lowercase = 'abcdefghijklmnopqrstuvwxyz';
+                    const numbers = '0123456789';
+                    const special = '!@#$%^&*()_+-=[]{}|;:,.<>?';
+
+                    let chars = '';
+                    if (this.password.uppercase) chars += uppercase;
+                    if (this.password.lowercase) chars += lowercase;
+                    if (this.password.numbers) chars += numbers;
+                    if (this.password.special) chars += special;
+
+                    if (!chars) {
+                        this.password.generated = '';
+                        return;
+                    }
+
+                    let password = '';
+                    for (let i = 0; i < this.password.length; i++) {
+                        password += chars.charAt(Math.floor(Math.random() * chars.length));
+                    }
+
+                    this.password.generated = password;
+                },
+
+                clearPassword() {
+                    this.password.generated = '';
+                },
+            }
+        }
+    </script>
+</body>
+</html>
