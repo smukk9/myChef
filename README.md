@@ -25,3 +25,15 @@ Inspired by [CyberChef](https://gchq.github.io/CyberChef/), this tool brings the
 - **Local-only** — No data leaves your browser.
 - **Dark Mode** — Toggle anytime.
 - **Copy-to-Clipboard** — One-click copy for outputs.
+- **Fast** — Instant parsing and formatting.
+- **Responsive** — Works on desktop and mobile.
+
+## Screenshots
+![alt text](image-3.png)
+![alt text](image.png)
+![alt text](image-1.png)
+![alt text](image-2.png)
+## Built With
+
+Developed with [GitHub Copilot](https://github.com/features/copilot) — assisting in code generation, refinement, and implementation of cryptographic functions and parsing logic.
+- **Copy-to-Clipboard** — One-click copy for outputs.
