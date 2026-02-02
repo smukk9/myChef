@@ -1190,8 +1190,16 @@
                             ["sign"]
                         );
                         const jwk = await crypto.subtle.exportKey("jwk", this.keyPair.publicKey);
+                        // RFC 7638: JWK Thumbprint requires lexicographic ordering of required members
+                        // For EC keys: crv, kty, x, y (alphabetical order)
                         this.publicJwk = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
-                        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(this.publicJwk)));
+                        const canonicalJwk = JSON.stringify({
+                            crv: jwk.crv,
+                            kty: jwk.kty,
+                            x: jwk.x,
+                            y: jwk.y
+                        });
+                        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalJwk));
                         this.jkt = this.buf2b64(hash);
                     } catch (e) {
                         console.error('Key generation failed:', e);
